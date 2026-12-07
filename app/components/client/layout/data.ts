@@ -1,4 +1,4 @@
-import type { ContactLink, FooterGroup, NavLink } from "./types";
+import type { FooterCell, Link } from "./types";
 
 export const logo = {
   dark: "/assets/logos/logo-dark.svg",
@@ -6,58 +6,51 @@ export const logo = {
   alt: "Atelier Imad Syed",
 };
 
-export const navLinks: NavLink[] = [
+export const navLinks: Link[] = [
   { label: "Portfolio", href: "#portfolio" },
-  { label: "Studio", href: "#" },
+  { label: "Studio", href: "#studio" },
   { label: "Journal", href: "#" },
-  { label: "Contact", href: "#" },
+  { label: "Contact", href: "#contact" },
 ];
 
-export const contactLinks: ContactLink[] = [
+export const studioAddress = ["Office 1001, SIT Tower", "Dubai Silicon Oasis, Dubai, UAE"];
+
+export const contactLinks: Link[] = [
   { label: "+971 4 379 8248", href: "tel:+97143798248" },
   { label: "+971 56 403 0860", href: "tel:+971564030860" },
   { label: "info@atelierimadsyed.com", href: "mailto:info@atelierimadsyed.com" },
 ];
 
-export const footerData = {
+export const footerData: {
+  tag: string;
+  title: string;
+  cta: { lines: string[]; href: string };
+  cells: FooterCell[];
+  legal: string;
+} = {
+  tag: "Contact",
   title: "Let’s Build Together.",
-  cta: { text: "Start a Project", href: "#" },
-  groups: [
+  cta: { lines: ["Start a", "project"], href: "mailto:info@atelierimadsyed.com" },
+  cells: [
+    { title: "Studio", kind: "text", lines: studioAddress },
+    { title: "Call", kind: "links", links: contactLinks.slice(0, 2) },
+    { title: "Write", kind: "links", links: contactLinks.slice(2) },
     {
-      title: "Studio",
-      address: ["Office 1001, SIT Tower,", "Dubai Silicon Oasis,", "Dubai, UAE"],
-    },
-    {
-      title: "Call",
+      title: "Instagram",
+      kind: "social",
       links: [
-        { label: "+971 4 379 8248", href: "tel:+97143798248" },
-        { label: "+971 56 403 0860", href: "tel:+971564030860" },
+        {
+          label: "@atelierimadsyed",
+          href: "https://www.instagram.com/atelierimadsyed/",
+          ariaLabel: "Atelier Imad Syed on Instagram",
+        },
+        {
+          label: "@imadsyed",
+          href: "https://www.instagram.com/imadsyed/",
+          ariaLabel: "Imad Syed on Instagram",
+        },
       ],
     },
-    {
-      title: "Write",
-      links: [{ label: "info@atelierimadsyed.com", href: "mailto:info@atelierimadsyed.com" }],
-    },
-    {
-      title: "Quick Links",
-      ariaLabel: "Quick links",
-      links: [
-        { label: "Portfolio", href: "#portfolio" },
-        { label: "Studio", href: "#" },
-        { label: "Journal", href: "#" },
-      ],
-    },
-    {
-      title: "Social",
-      ariaLabel: "Social media",
-      links: [
-        { label: "Instagram", href: "#" },
-        { label: "LinkedIn", href: "#" },
-        { label: "Facebook", href: "#" },
-        { label: "YouTube", href: "#" },
-      ],
-    },
-  ] as FooterGroup[],
-  copyright: "© 2026 Atelier Imad Syed.",
-  rights: "All rights reserved.",
+  ],
+  legal: "© 2026 Atelier Imad Syed. All rights reserved.",
 };
