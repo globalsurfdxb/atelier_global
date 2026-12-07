@@ -1,71 +1,38 @@
-export type HeroNavLine = {
-  kind: "horizontal" | "diagonal" | "vertical";
-  origin?: "from-left" | "from-right";
-  angle?: string;
-  step: number;
-  left: number;
-  top: number;
-  width?: number;
-  height?: number;
-};
-
-export type HeroNavItem = {
+export type HeroHotspot = {
   label: string;
+  detail: string;
   href: string;
-  labelSide: "label-right" | "label-left" | "label-below";
-  step: number;
-  left: number;
-  top: number;
+  /** Position in the hero photograph's pixel space (see hero/geometry.ts). */
+  x: number;
+  y: number;
+  /** Label sits to the left of the dot. */
+  left?: boolean;
 };
 
 export type HeroData = {
-  titleLines: string[];
-  tagline: string;
-  cta: { text: string; link: string };
-  canvasLabel: string;
-  overlayOpacity: number;
-  frameCount: number;
-  frameSize: { width: number; height: number };
-  navLines: HeroNavLine[];
-  navItems: HeroNavItem[];
+  caption: { title: string; note: string };
+  headline: string[];
+  steps: string[];
+  images: { clay: string; photo: string; photoAlt: string; lines?: string };
+  hotspots: HeroHotspot[];
 };
 
-export type OverviewData = {
-  tag: string;
-  text: string;
-  cta: { text: string; link: string };
-  lensImage: string;
-  pointerParallax: boolean;
+export type StatementData = {
+  /** Segments of the statement; `accent` segments are set in terracotta. */
+  text: { t: string; accent?: boolean }[];
+  cta: { text: string; href: string };
 };
 
 export type PortfolioProject = {
   name: string;
+  location: string;
   image: string;
-  alt: string;
-  link: string;
 };
 
 export type PortfolioData = {
   tag: string;
-  allProjects: { text: string; link: string };
-  slideTint: number;
+  title: string;
+  allProjects: { text: string; href: string };
+  openProject: { text: string; href: string };
   projects: PortfolioProject[];
-};
-
-export type SketchBoxOptions = { tier?: number; nohatch?: boolean; tone?: number; hd?: number };
-export type SketchBox = [number, number, number, number, number, number, SketchBoxOptions?];
-export type Vec3 = [number, number, number];
-export type SketchDetail = [Vec3, Vec3, number, number];
-
-export type SketchModel = {
-  seed: number;
-  light?: Vec3;
-  target: [Vec3, Vec3];
-  cam: { yaw: [number, number]; pitch: [number, number]; dist: [number, number] };
-  f: [number, number];
-  cx: number;
-  cy: number;
-  aspect: number;
-  boxes: SketchBox[];
-  details: SketchDetail[];
 };

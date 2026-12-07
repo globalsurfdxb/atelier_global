@@ -1,0 +1,22 @@
+/* ================= 5. FOOTER: compact drawing sheet ================= */
+#contact{position:relative;background:var(--night);color:#fff;padding:20px}
+.sheet{position:relative;padding:clamp(36px,5vh,56px) clamp(24px,3vw,44px) 18px;overflow:hidden}
+.sheet .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sheet .frame rect,.sheet .frame line{fill:none;stroke:rgba(255,255,255,.45);stroke-width:1;stroke-dasharray:var(--L);stroke-dashoffset:var(--L);transition:stroke-dashoffset 1.6s var(--ease-io)}
+#contact.in .sheet .frame rect,#contact.in .sheet .frame line{stroke-dashoffset:0}
+.sh-head{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:flex-start;gap:clamp(28px,3vw,48px)}
+.sh-head h2{font-size:clamp(32px,4.4vw,68px);line-height:1.02}
+.sh-row{display:flex;align-items:center;gap:clamp(24px,2.6vw,40px);margin-top:14px}
+.sh-cta{flex:none;display:inline-flex;align-items:center;justify-content:center;width:120px;height:120px;border-radius:50%;background:var(--terra);color:#fff;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;text-align:center;line-height:1.5;opacity:0;transform:scale(.8);transition:opacity .6s 1s,transform .8s var(--ease) 1s,background-color .3s}
+#contact.in .sh-cta{opacity:1;transform:none}
+.sh-cta:hover{background:var(--terra-d)}
+.tb{position:relative;z-index:1;margin-top:clamp(28px,4vh,44px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid rgba(255,255,255,.4);background:rgba(30,30,30,.85);font-size:13px}
+.tb .cell{padding:18px 22px;border-right:1px solid rgba(255,255,255,.2);opacity:0;transform:translateY(12px);transition:opacity .6s,transform .8s var(--ease);transition-delay:calc(1s + var(--d)*.08s)}
+.tb .cell:last-child{border-right:0}
+#contact.in .tb .cell{opacity:1;transform:none}
+.tb .h{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#a8a39b;margin-bottom:8px}
+.tb .v{line-height:1.6}
+.tb .v.soc a{display:flex;align-items:center;gap:10px;height:1.6em}.tb .soc svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;flex:none;opacity:.8}.tb .soc svg .d{fill:currentColor;stroke:none}.tb .v a{display:block}.tb .v a:hover{color:var(--terra-l)}
+.tb .logo{display:flex;flex-direction:column;justify-content:space-between;gap:10px}.tb .logo img{height:22px;width:auto}
+.sh-legal{position:relative;z-index:1;margin-top:16px;font-size:11px;letter-spacing:.12em;color:#8b8680;display:flex;justify-content:space-between}
+@media (max-width:900px){.tb{grid-template-columns:1fr 1fr}.tb .cell{border-bottom:1px solid rgba(255,255,255,.2)}.sh-head{flex-direction:column;align-items:flex-start}}

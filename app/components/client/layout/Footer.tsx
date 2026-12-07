@@ -1,68 +1,167 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { footerData } from "./data";
-import RollButton from "../common/RollButton";
-import BlurRevealText from "../animations/BlurRevealText";
-import { blurSplit } from "../animations/blurReveal";
-import { useBlurInView } from "@/app/hooks/useBlurInView";
+import "@/app/styles/footer.css";
 
-export default function Footer() {
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const mode = useBlurInView(titleRef);
+const InstagramIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4.2" />
+    <circle cx="17.4" cy="6.6" r="1" className="d" />
+  </svg>
+);
 
-  return (
-    <footer className="bg-primary text-white pt-20 px-4 pb-0 overflow-clip max-[560px]:pt-16 max-[560px]:px-page">
-      <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-6 pb-12 border-b border-white/20 mb-14 max-[560px]:pb-10 max-[560px]:mb-11">
-        <h2 ref={titleRef} className="footer-title m-0 text-white">
-          <BlurRevealText text={footerData.title} words={blurSplit(footerData.title, mode)} mode={mode} />
-        </h2>
-        <RollButton text={footerData.cta.text} link={footerData.cta.href} variant="light" />
-      </div>
-
-      <div className="grid grid-cols-5 gap-x-6 gap-y-14 max-[1100px]:grid-cols-3 max-[700px]:grid-cols-2 max-[480px]:grid-cols-1 max-[480px]:gap-y-11">
-        {footerData.groups.map((group) => {
-          const content = (
-            <>
-              <h3 className="m-0 mb-4 font-normal text-16 leading-[1.3] tracking-[-0.02em] text-white">{group.title}</h3>
-              {group.address ? (
-                <p className="m-0 text-14 leading-6 tracking-[-0.02em] text-white/64">
-                  {group.address.map((line, i) => (
-                    <span key={line}>
-                      {line}
-                      {i < (group.address?.length ?? 0) - 1 && <br />}
-                    </span>
-                  ))}
-                </p>
-              ) : (
-                <div className="flex flex-col items-start m-0 text-14 leading-6 tracking-[-0.02em] text-white/64">
-                  {group.links?.map((link) => (
-                      <a
-                        key={link.label}
-                        href={link.href}
-                        className="transition-colors duration-300 ease-design hover:text-white focus-visible:text-white"
-                      >
-                        {link.label}
-                      </a>
-                    ))}
-                </div>
-              )}
-            </>
-          );
-
-          return group.ariaLabel ? (
-            <nav key={group.title} aria-label={group.ariaLabel}>
-              {content}
-            </nav>
-          ) : (
-            <div key={group.title}>{content}</div>
+/** Splits a heading into words and letters for the `.sp` letter-rise reveal. */
+function SplitText({ text }: { text: string }) {
+  let k = 0;
+  return text.split(" ").map((word, wi, all) => (
+    <span key={wi}>
+      <span className="w" aria-hidden="true">
+        {[...word].map((ch) => {
+          const i = k++;
+          return (
+            <span className="c" key={i}>
+              <i style={{ "--k": i } as CSSProperties}>{ch}</i>
+            </span>
           );
         })}
-      </div>
+      </span>
+      {wi < all.length - 1 && " "}
+    </span>
+  ));
+}
 
-      <div className="flex flex-wrap justify-between gap-x-6 gap-y-3 mt-[104px] text-12 leading-[1.4] tracking-[-0.02em] text-white/64">
-        <p className="m-0">{footerData.copyright}</p>
-        <p className="m-0">{footerData.rights}</p>
+/**
+ * Footer as a compact drawing sheet: the frame and border ticks draw in, then
+ * the title-block cells rise into place.
+ */
+export default function Footer() {
+  const footRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<SVGSVGElement>(null);
+  const headRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    const sheet = sheetRef.current!;
+    const sfr = frameRef.current!;
+    const ns = "http://www.w3.org/2000/svg";
+
+    const buildSheet = () => {
+      const w = sheet.clientWidth,
+        h = sheet.clientHeight;
+      sfr.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      const nodes: SVGElement[] = [];
+      const rect = document.createElementNS(ns, "rect");
+      rect.setAttribute("x", "0.5");
+      rect.setAttribute("y", "0.5");
+      rect.setAttribute("width", String(w - 1));
+      rect.setAttribute("height", String(h - 1));
+      rect.style.setProperty("--L", String(2 * (w + h)));
+      nodes.push(rect);
+      const L = (x1: number, y1: number, x2: number, y2: number, d = 0) => {
+        const ln = document.createElementNS(ns, "line");
+        ln.setAttribute("x1", String(x1));
+        ln.setAttribute("y1", String(y1));
+        ln.setAttribute("x2", String(x2));
+        ln.setAttribute("y2", String(y2));
+        ln.style.setProperty("--L", String(Math.hypot(x2 - x1, y2 - y1) + 2));
+        ln.style.transitionDelay = `${d}s`;
+        nodes.push(ln);
+      };
+      // Sheet border ticks
+      for (let i = 1; i < 6; i++) {
+        L((i * w) / 6, 0, (i * w) / 6, 10, 0.6 + i * 0.05);
+        L((i * w) / 6, h - 10, (i * w) / 6, h, 0.6 + i * 0.05);
+      }
+      for (let i = 1; i < 4; i++) {
+        L(0, (i * h) / 4, 10, (i * h) / 4, 0.7);
+        L(w - 10, (i * h) / 4, w, (i * h) / 4, 0.7);
+      }
+      sfr.replaceChildren(...nodes);
+    };
+    buildSheet();
+    window.addEventListener("resize", buildSheet);
+
+    const io = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.3 },
+    );
+    io.observe(footRef.current!);
+    io.observe(headRef.current!);
+
+    return () => {
+      window.removeEventListener("resize", buildSheet);
+      io.disconnect();
+    };
+  }, []);
+
+  return (
+    <footer id="contact" ref={footRef}>
+      <div className="sheet" ref={sheetRef}>
+        <svg className="frame" ref={frameRef} aria-hidden="true" />
+        <div className="sh-head">
+          <div>
+            <div className="k" style={{ color: "var(--terra-l)" }}>
+              {footerData.tag}
+            </div>
+            <div className="sh-row">
+              <h2 className="disp sp" ref={headRef} aria-label={footerData.title}>
+                <SplitText text={footerData.title} />
+              </h2>
+              <a className="sh-cta" href={footerData.cta.href}>
+                {footerData.cta.lines[0]}
+                <br />
+                {footerData.cta.lines[1]}
+              </a>
+            </div>
+          </div>
+        </div>
+        <div className="tb">
+          {footerData.cells.map((cell, d) => (
+            <div className="cell" key={cell.title} style={{ "--d": d } as CSSProperties}>
+              <div className="h">{cell.title}</div>
+              {cell.kind === "text" && (
+                <div className="v">
+                  {cell.lines.map((line, i) => (
+                    <span key={line}>
+                      {i > 0 && <br />}
+                      {line}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {cell.kind === "links" && (
+                <div className="v">
+                  {cell.links.map((l) => (
+                    <a key={l.href} href={l.href}>
+                      {l.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+              {cell.kind === "social" && (
+                <div className="v soc">
+                  {cell.links.map((l) => (
+                    <a key={l.href} href={l.href} aria-label={l.ariaLabel} target="_blank" rel="noopener noreferrer">
+                      <InstagramIcon />
+                      {l.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="sh-legal">
+          <span>{footerData.legal}</span>
+        </div>
       </div>
     </footer>
   );
