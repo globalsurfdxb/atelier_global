@@ -1,11 +1,8 @@
 import * as THREE from "three";
+import { ease, lerp, seg } from "@/lib/animation";
 import { GLASS, GY, IH, IW, VOL, toY } from "./geometry";
 import { PLAN_H, PLAN_W, buildPlan, drawPlan } from "./plan";
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a), 0, 1);
 
 export type HeroScene = {
   /** v: hero progress (0–3). planT: how much of the plan is drawn (0–1). */

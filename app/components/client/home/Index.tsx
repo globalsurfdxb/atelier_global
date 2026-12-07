@@ -1,13 +1,13 @@
 import Hero from "./sections/Hero";
-import Statement from "./sections/Statement";
+import Overview from "./sections/Overview";
 import Portfolio from "./sections/Portfolio";
-import { heroData, portfolioData, statementData } from "./data";
+import { heroData, overviewData, portfolioData } from "./data";
 
 const Index = () => {
   return (
     <>
       <Hero data={heroData} />
-      <Statement data={statementData} />
+      <Overview data={overviewData} />
       <Portfolio data={portfolioData} />
     </>
   );

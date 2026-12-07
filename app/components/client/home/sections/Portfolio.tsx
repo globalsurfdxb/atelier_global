@@ -1,328 +1,421 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PortfolioData } from "../types";
-import "@/app/styles/portfolio.css";
+import RollButton from "../../common/RollButton";
+import ArrowIcon from "../../common/ArrowIcon";
+import SliderArrowButton from "../../common/SliderArrowButton";
+import BlurRevealText from "../../animations/BlurRevealText";
+import { blurSplit, blurSwap, blurSwapOut, type BlurMode } from "../../animations/blurReveal";
+import { prefersReducedMotion } from "@/lib/motion";
+import { useLenis } from "../../layout/LenisProvider";
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a), 0, 1);
+type GalleryState = {
+  title: number;
+  prev: number;
+  mode: BlurMode;
+  nameOn: boolean;
+  swap: boolean;
+};
 
-/** Autoplay interval; must match the 6s progress bar transition on `.ptab.on::after`. */
-const AUTOPLAY_MS = 6000;
-/** Must match the `storey` keyframe duration in portfolio.css. */
-const STOREY_MS = 1420;
+type MaskedImage = HTMLImageElement & { _mask?: string; _tf?: string; _vis?: string };
 
-const MARK_MASK =
-  "M884,123 L535,467 L538,602 L417,725 L417,835 L637,1071 L856,861 L856,747 L706,602 L920,395 L920,150 Z M469,15 L316,159 L317,199 L140,23 L14,145 L15,805 L282,1076 L396,964 L395,315 L403,318 L469,388 L612,246 L612,168 Z";
-const MARK_LINES =
-  "M884,123 L535,467 L538,602 L417,725 L417,835 L637,1071 L856,861 L856,747 L706,602 L920,395 L920,150 Z M431,752 L632,961 L628,1040 L433,833 Z M535,625 L539,695 L576,728 L695,615 L837,751 L642,947 L433,730 Z M587,513 L682,603 L590,695 Z M904,175 L905,388 L707,580 L693,589 L588,491 Z M899,156 L573,483 L558,471 L604,420 L876,150 L887,146 Z M469,15 L316,159 L317,199 L140,23 L14,145 L15,805 L282,1076 L396,964 L395,315 L403,318 L469,388 L612,246 L612,168 Z M596,195 L598,240 L477,360 L474,318 Z M30,164 L273,410 L270,1044 L31,799 Z M139,43 L381,290 L281,394 L34,145 Z M468,35 L596,174 L467,302 L337,162 Z";
+const FULL_MASK = "linear-gradient(to bottom, black 0%, black 100%)";
+const NO_MASK = "linear-gradient(to bottom, transparent 0%, transparent 100%)";
 
-/**
- * Four projects, full screen. On entry the first project is seen through the
- * AIS mark and the camera flies into it; projects then change every 6 s (or on
- * hover/click of a tab) with a storey-by-storey wipe.
- */
+function stripMask(progress: number, count: number, speed: number) {
+  const intervals: { top: number; bottom: number }[] = [];
+  const step = 100 / count;
+  for (let j = 0; j < count; j++) {
+    const fromBottom = count - j - 1;
+    const lower = (fromBottom + 1) * step;
+    const upperGap = fromBottom * step - 0.1;
+    const delay = (j / count) * 0.5;
+    const adj = Math.max(0, Math.min(1, (progress - delay) * speed));
+    if (adj <= 0) continue;
+    intervals.push({ top: lower - adj * (lower - upperGap), bottom: lower });
+  }
+  if (!intervals.length) return NO_MASK;
+  intervals.sort((a, b) => a.top - b.top);
+  const merged = [{ ...intervals[0] }];
+  for (let i = 1; i < intervals.length; i++) {
+    const lastRange = merged[merged.length - 1];
+    if (intervals[i].top <= lastRange.bottom) lastRange.bottom = Math.max(lastRange.bottom, intervals[i].bottom);
+    else merged.push({ ...intervals[i] });
+  }
+  const stops: string[] = [];
+  let cursor = 0;
+  for (const m of merged) {
+    const t = Math.max(0, m.top);
+    const b = Math.min(100, m.bottom);
+    if (t > cursor) stops.push(`transparent ${cursor.toFixed(2)}%`, `transparent ${t.toFixed(2)}%`);
+    stops.push(`black ${t.toFixed(2)}%`, `black ${b.toFixed(2)}%`);
+    cursor = b;
+  }
+  if (cursor < 100) stops.push(`transparent ${cursor.toFixed(2)}%`, "transparent 100%");
+  return `linear-gradient(to bottom, ${stops.join(", ")})`;
+}
+
 export default function Portfolio({ data }: { data: PortfolioData }) {
-  const portRef = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const baseRef = useRef<HTMLDivElement>(null);
-  const baseImgRef = useRef<HTMLImageElement>(null);
-  const shRef = useRef<HTMLDivElement>(null);
-  const portalRef = useRef<SVGSVGElement>(null);
-  const maskGroupRef = useRef<SVGGElement>(null);
-  const lineGroupRef = useRef<SVGGElement>(null);
-  const nameRef = useRef<HTMLHeadingElement>(null);
-  const metaRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<HTMLButtonElement[]>([]);
-  const api = useRef<{ show: (i: number) => void; hover: (on: boolean) => void } | null>(null);
+  const { onScroll: onLenisScroll } = useLenis();
+  const { projects } = data;
+  const count = projects.length;
 
-  useEffect(() => {
-    const projects = data.projects;
-    const port = portRef.current!;
-    const pstage = stageRef.current!;
-    const pbase = baseRef.current!;
-    const psh = shRef.current!;
-    const nm = nameRef.current!;
-    const mt = metaRef.current!;
-    const tabs = tabRefs.current;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timers = new Set<ReturnType<typeof setTimeout>>();
-    const later = (fn: () => void, ms: number) => {
-      const t = setTimeout(() => {
-        timers.delete(t);
-        fn();
-      }, ms);
-      timers.add(t);
-      return t;
-    };
+  const sectionRef = useRef<HTMLElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const imageRefs = useRef<(MaskedImage | null)[]>([]);
 
-    let pi = -1,
-      ptimer: ReturnType<typeof setTimeout> | undefined,
-      swapTimer: ReturnType<typeof setTimeout> | undefined,
-      pvis = false,
-      phover = false;
+  const [state, setState] = useState<GalleryState>({ title: 0, prev: -1, mode: "off", nameOn: false, swap: false });
+  const stateRef = useRef(state);
+  const update = useCallback((patch: Partial<GalleryState>) => {
+    stateRef.current = { ...stateRef.current, ...patch };
+    setState(stateRef.current);
+  }, []);
 
-    projects.forEach((p) => {
-      new Image().src = p.image;
-    });
+  const anim = useRef({
+    pos: 0,
+    to: 0,
+    from: 0,
+    dur: 1100,
+    t0: 0,
+    titled: false,
+    raf: null as number | null,
+    warm: false,
+    warmTimer: null as ReturnType<typeof setTimeout> | null,
+    nameTimer: null as ReturnType<typeof setTimeout> | null,
+    hidden: false,
+    swapAt: 0,
+  });
 
-    // One storey slice (kept as a list so the wipe can be split into floors).
-    const NSL = 1;
-    psh.replaceChildren();
-    for (let k = 0; k < NSL; k++) {
-      const s = document.createElement("div");
-      s.className = "sl";
-      s.style.setProperty("--k", String(k));
-      s.style.bottom = (k * 100) / NSL + "%";
-      s.style.height = 100 / NSL + 0.1 + "%";
-      psh.appendChild(s);
+  const setImg = (img: MaskedImage | null, tf: string, vis: boolean) => {
+    if (!img) return;
+    if (img._tf !== tf) {
+      img._tf = tf;
+      img.style.transform = tf;
     }
+    const v = vis ? "visible" : "hidden";
+    if (img._vis !== v) {
+      img._vis = v;
+      img.style.visibility = v;
+    }
+  };
+  const setMask = (img: MaskedImage | null, value: string) => {
+    if (!img || img._mask === value) return;
+    img._mask = value;
+    img.style.webkitMaskImage = value;
+    img.style.maskImage = value;
+  };
 
-    const setCaption = (i: number) => {
-      const p = projects[i];
-      const span = document.createElement("span");
-      [...p.name].forEach((c, k) => {
-        const el = document.createElement("i");
-        el.setAttribute("aria-hidden", "true");
-        el.style.setProperty("--i", String(k));
-        el.textContent = c === " " ? " " : c;
-        span.appendChild(el);
-      });
-      nm.setAttribute("aria-label", p.name);
-      nm.replaceChildren(span);
-      const loc = document.createElement("span");
-      loc.textContent = p.location;
-      mt.replaceChildren(loc);
-    };
+  const applyPosition = useCallback(
+    (pos: number) => {
+      const imgs = imageRefs.current;
+      const tc = count - 1;
+      const reduced = prefersReducedMotion();
+      const sf = reduced ? 1 : 1.25;
+      const st = 1;
+      const scaleStep = (sf - st) / 2;
+      const ip = Math.max(0, Math.min(tc, pos || 0));
+      let cur = Math.floor(ip);
+      let specific = ip - cur;
+      if (cur >= tc) {
+        cur = tc;
+        specific = 0;
+      }
+      const scaleFor = (index: number) => {
+        const diff = cur + specific - index;
+        if (diff <= 0) return sf;
+        if (diff >= 2) return st;
+        return sf - scaleStep * diff;
+      };
+      const lo = cur;
+      const hi = specific > 0 ? cur + 1 : cur;
+      const warm = anim.current.warm;
+      const vis = (i: number) => (i >= lo && i <= hi) || (warm && (i === lo - 1 || i === hi + 1));
 
-    function schedule() {
-      if (ptimer) clearTimeout(ptimer);
-      const on = tabs[pi];
-      if (on) {
-        on.classList.toggle("paused", phover || !pvis);
-        if (!phover && pvis) {
-          // Restart the progress bar.
-          on.classList.remove("on");
-          void on.offsetWidth;
-          on.classList.add("on");
+      setImg(imgs[0], `translate3d(0, 0, 0) scale(${scaleFor(0).toFixed(4)})`, vis(0));
+      for (let i = 1; i < count; i++) {
+        const img = imgs[i];
+        if (!img) continue;
+        const ti = i - 1;
+        setImg(img, `translate3d(0, 0, 0) scale(${scaleFor(ti).toFixed(4)})`, vis(i));
+        if (ti < cur) setMask(img, FULL_MASK);
+        else if (ti === cur) setMask(img, reduced ? (specific >= 0.5 ? FULL_MASK : NO_MASK) : stripMask(specific, 20, 2));
+        else setMask(img, NO_MASK);
+      }
+      const fill = fillRef.current as (HTMLDivElement & { _w?: string }) | null;
+      if (fill) {
+        const fw = `${(Math.min(1, (ip + 1) / count) * 100).toFixed(2)}%`;
+        if (fill._w !== fw) {
+          fill._w = fw;
+          fill.style.width = fw;
         }
       }
-      if (!pvis || phover || reduce) return;
-      ptimer = later(() => show((pi + 1) % projects.length), AUTOPLAY_MS);
-    }
+    },
+    [count],
+  );
 
-    function show(i: number) {
-      if (i === pi) return;
-      const first = pi < 0;
-      pi = i;
-      const p = projects[i];
-      tabs.forEach((t, k) => {
-        t.classList.toggle("on", k === i);
-        t.classList.remove("paused");
-      });
+  const titleTo = useCallback(
+    (k: number) => {
+      const cur = stateRef.current.title;
+      if (k === cur) return;
+      const now = performance.now();
+      const quick = anim.current.swapAt && now - anim.current.swapAt < 900;
+      anim.current.swapAt = now;
+      update({ title: k, prev: quick ? -1 : cur, nameOn: true, swap: !quick });
+    },
+    [update],
+  );
 
-      nm.classList.add("out");
-      mt.classList.add("out");
-      later(
-        () => {
-          setCaption(i);
-          nm.classList.remove("out");
-          mt.classList.remove("out");
-          nm.classList.add("pre");
-          mt.classList.add("pre");
-          void nm.offsetWidth;
-          requestAnimationFrame(() => {
-            nm.classList.remove("pre");
-            mt.classList.remove("pre");
-          });
-        },
-        first ? 0 : 480,
-      );
-
-      if (first) {
-        baseImgRef.current!.src = p.image;
-        requestAnimationFrame(() => pbase.classList.add("zoom"));
-        schedule();
-        return;
+  const tickRef = useRef<(now: number) => void>(() => {});
+  useEffect(() => {
+    tickRef.current = (now: number) => {
+      const a = anim.current;
+      const t = Math.min(1, Math.max(0, (now - a.t0) / a.dur));
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      a.pos = a.from + (a.to - a.from) * e;
+      if (t >= 1) a.pos = a.to;
+      applyPosition(a.pos);
+      if (!a.titled && t >= 0.3) {
+        a.titled = true;
+        titleTo(a.to);
       }
+      a.raf = t < 1 ? requestAnimationFrame(tickRef.current) : null;
+    };
+  }, [applyPosition, titleTo]);
 
-      const W = psh.clientWidth,
-        H = psh.clientHeight;
-      const img = new Image();
-      img.src = p.image;
-      const fit = (im: HTMLImageElement, sc: number) => {
-        const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * sc;
-        const w = im.naturalWidth * k,
-          h = im.naturalHeight * k;
-        return { w, h, ox: (W - w) / 2, oy: (H - h) / 2 };
-      };
-      const setPos = () => {
-        if (pi !== i) return;
-        const B = fit(img, 1.03);
-        const sh = H / NSL;
-        [...psh.children].forEach((node, k) => {
-          const sl = node as HTMLElement;
-          const top = H - (k + 1) * sh;
-          sl.style.backgroundImage = `url(${p.image})`;
-          sl.style.backgroundSize = `${B.w}px ${B.h}px`;
-          sl.style.backgroundPosition = `${B.ox}px ${B.oy - top}px`;
-        });
-        psh.classList.remove("go");
-        void psh.offsetWidth;
-        psh.classList.add("go");
-        pstage.classList.add("flip");
-        if (swapTimer) clearTimeout(swapTimer);
-        swapTimer = later(() => {
-          // Swap the base image under the finished wipe, then reset.
-          const bi = baseImgRef.current!;
-          bi.style.transition = "none";
-          pbase.classList.remove("zoom");
-          bi.src = p.image;
-          pbase.style.transition = "none";
-          pstage.classList.remove("flip");
-          void bi.offsetWidth;
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              psh.classList.remove("go");
-              bi.style.transition = "";
-              pbase.style.transition = "";
-              pbase.classList.add("zoom");
-            }),
-          );
-        }, STOREY_MS);
-      };
-      if (img.complete && img.naturalWidth) setPos();
-      else img.onload = setPos;
-      schedule();
+  const goTo = (target: number) => {
+    const a = anim.current;
+    const next = Math.max(0, Math.min(count - 1, target));
+    if (next === a.to) return;
+    const from = a.pos;
+    a.to = next;
+    a.warm = true;
+    if (a.warmTimer) {
+      clearTimeout(a.warmTimer);
+      a.warmTimer = null;
     }
+    if (prefersReducedMotion()) {
+      if (a.raf) cancelAnimationFrame(a.raf);
+      a.raf = null;
+      a.pos = next;
+      applyPosition(next);
+      titleTo(next);
+      return;
+    }
+    applyPosition(from);
+    a.from = from;
+    a.dur = 1100 * Math.max(0.55, Math.min(1.6, Math.abs(next - from)));
+    a.t0 = performance.now();
+    a.titled = false;
+    if (!a.raf) a.raf = requestAnimationFrame(tickRef.current);
+  };
 
-    api.current = {
-      show,
-      hover: (on) => {
-        phover = on;
-        if (!on) schedule();
-      },
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const a = anim.current;
+
+    const updateTarget = (snap: boolean) => {
+      const rect = section.getBoundingClientRect();
+      const tunnel = document.getElementById("overview");
+      const overlap = !!(tunnel && tunnel.offsetHeight > window.innerHeight * 1.5);
+      let hidden = false;
+      if (overlap) hidden = a.hidden ? rect.top > 0.5 : rect.top > 4;
+      const wasHidden = a.hidden;
+      a.hidden = hidden;
+      section.dataset.hidden = String(hidden);
+
+      const inView = !hidden && rect.top < window.innerHeight * 0.8 && rect.bottom > 0;
+      const s = stateRef.current;
+      const next: Partial<GalleryState> = {};
+      if (inView && s.mode !== "on") next.mode = "on";
+      else if (!inView && s.mode === "on") {
+        next.mode = "hide";
+        next.nameOn = false;
+        next.swap = false;
+      }
+      if (next.mode && a.nameTimer) {
+        clearTimeout(a.nameTimer);
+        a.nameTimer = null;
+      }
+      if (hidden && !wasHidden) {
+        if (a.raf) cancelAnimationFrame(a.raf);
+        a.raf = null;
+        if (a.warmTimer) clearTimeout(a.warmTimer);
+        a.warmTimer = null;
+        a.warm = false;
+        a.pos = 0;
+        a.to = 0;
+        applyPosition(0);
+        if (s.title) {
+          next.title = 0;
+          next.prev = -1;
+        }
+      }
+      if (next.mode || next.title !== undefined) update(next);
+      if (next.mode === "on") {
+        a.nameTimer = setTimeout(() => {
+          a.nameTimer = null;
+          if (stateRef.current.mode === "on") update({ nameOn: true });
+        }, 450);
+      }
+      if (next.mode === "on" && !a.warm && !a.warmTimer) {
+        a.warmTimer = setTimeout(() => {
+          a.warmTimer = null;
+          a.warm = true;
+          if (!a.raf) applyPosition(a.pos);
+        }, 900);
+      }
+      if (snap) applyPosition(a.pos);
     };
 
-    const io = new IntersectionObserver(
-      (es) =>
-        es.forEach((e) => {
-          pvis = e.isIntersecting;
-          schedule();
-        }),
-      { threshold: 0.4 },
-    );
-    io.observe(port);
-    show(0);
-
-    // Scroll-driven entry through the AIS mark.
-    let raf = 0;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const r = port.getBoundingClientRect();
-      const vh = innerHeight,
-        W = port.clientWidth,
-        H = port.clientHeight;
-      if (r.top > vh || r.bottom < 0) return;
-      const t = clamp(1 - r.top / vh, 0, 1),
-        e = ease(t);
-      const z = seg(t, 0.25, 1),
-        ez = z < 0.5 ? 2 * z * z : 1 - Math.pow(-2 * z + 2, 2) / 2;
-      const vis = Math.min(H, vh - Math.max(0, r.top));
-      const cy = Math.max(0, -r.top) + vis / 2; // centre of the visible part
-      const s0 = (vis * 0.62) / 1060,
-        s1 = s0 * 60;
-      const sc = s0 * Math.pow(s1 / s0, ez);
-      const ax = lerp(467, 150, ez),
-        ay = lerp(545, 610, ez);
-      const tf = `translate(${W / 2},${cy}) scale(${sc}) translate(${-ax},${-ay})`;
-      maskGroupRef.current!.setAttribute("transform", tf);
-      lineGroupRef.current!.setAttribute("transform", tf);
-      lineGroupRef.current!.style.opacity = String(1 - seg(z, 0.15, 0.45));
-      portalRef.current!.style.display = t >= 0.995 ? "none" : "block";
-      pbase.style.transform = psh.style.transform = `scale(${lerp(1.35, 1, e)})`;
-      pbase.style.filter = `grayscale(${1 - ease(seg(t, 0.4, 0.95))}) brightness(${lerp(0.8, 1, e)})`;
-      pstage.style.transform = `translateY(${-Math.max(0, r.top) * 0.5}px)`;
-      pstage.style.clipPath = "none";
-      port.classList.toggle("in2", t > 0.85);
-    };
-    raf = requestAnimationFrame(tick);
+    const onScroll = () => updateTarget(false);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const offLenisScroll = onLenisScroll(onScroll);
+    window.addEventListener("resize", onScroll);
+    imageRefs.current.forEach((img) => img?.decode?.().catch(() => {}));
+    updateTarget(true);
 
     return () => {
-      cancelAnimationFrame(raf);
-      io.disconnect();
-      timers.forEach(clearTimeout);
-      api.current = null;
+      window.removeEventListener("scroll", onScroll);
+      offLenisScroll();
+      window.removeEventListener("resize", onScroll);
+      if (a.raf) cancelAnimationFrame(a.raf);
+      if (a.warmTimer) clearTimeout(a.warmTimer);
+      if (a.nameTimer) clearTimeout(a.nameTimer);
     };
-  }, [data.projects]);
+  }, [applyPosition, update, onLenisScroll]);
+
+  const { title, prev, mode, nameOn, swap } = state;
+  const isSwap = swap && prev >= 0 && prev !== title;
+
+  const nameFor = (i: number) => {
+    const nameMode: BlurMode =
+      i === title ? (mode === "on" ? (nameOn ? "on" : "off") : mode === "hide" ? "hide" : "off") : i === prev ? "out" : "off";
+    const name = projects[i].name;
+    let words;
+    if (isSwap && i === prev && nameMode === "out") words = blurSwap(name, "out", 0);
+    else if (isSwap && i === title && nameMode === "on")
+      words = blurSwap(name, "in", Math.max(0, blurSwapOut(projects[prev].name.length).total - 0.04));
+    else words = blurSplit(name, nameMode);
+    return { mode: nameMode, words };
+  };
 
   return (
-    <section id="portfolio" ref={portRef}>
-      <div className="pstage" ref={stageRef}>
-        <div className="base" ref={baseRef}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- source swapped imperatively mid-transition */}
-          <img ref={baseImgRef} alt="" />
+    <section
+      ref={sectionRef}
+      id="portfolio"
+      aria-labelledby="portfolio-title"
+      aria-roledescription="carousel"
+      className="group/gallery relative bg-primary text-white will-change-[opacity] short:h-[200vh] scrub:-mt-[100vh] scrub:z-1 data-[hidden=true]:opacity-0 data-[hidden=true]:pointer-events-none"
+    >
+      <div className="relative h-[900px] overflow-clip short:sticky short:top-0 short:h-screen">
+        <div className="absolute inset-0">
+          {projects.map((project, i) => (
+            <div key={project.image} className="absolute inset-0 overflow-clip [transform:translateZ(0)]">
+              <Image
+                ref={(el) => {
+                  imageRefs.current[i] = el as MaskedImage | null;
+                }}
+                src={project.image}
+                alt={project.alt}
+                aria-hidden={i !== title}
+                fill
+                sizes="100vw"
+                priority={i === 0}
+                className="block object-cover origin-center backface-hidden"
+                style={
+                  i === 0
+                    ? { transform: "translate3d(0, 0, 0) scale(1.25)" }
+                    : {
+                        transform: "translate3d(0, 0, 0) scale(1.25)",
+                        WebkitMaskImage: NO_MASK,
+                        maskImage: NO_MASK,
+                        WebkitMaskSize: "100% 100%",
+                        maskSize: "100% 100%",
+                        WebkitMaskRepeat: "no-repeat",
+                        maskRepeat: "no-repeat",
+                      }
+                }
+              />
+            </div>
+          ))}
         </div>
-        <div className="sh" ref={shRef} />
-        <div className="gridov" />
-      </div>
-      <div className="pshade" />
-      <svg className="portal" ref={portalRef} aria-hidden="true">
-        <defs>
-          <mask id="pmask" maskUnits="userSpaceOnUse">
-            <rect x="0" y="0" width="100%" height="100%" fill="#fff" />
-            <g ref={maskGroupRef}>
-              <path d={MARK_MASK} fill="#000" />
-            </g>
-          </mask>
-        </defs>
-        <rect width="100%" height="100%" fill="#1E1E1E" mask="url(#pmask)" />
-        <g ref={lineGroupRef}>
-          <path d={MARK_LINES} fillRule="evenodd" className="pmk" />
-        </g>
-      </svg>
-      <div className="ptop">
-        <div>
-          <div className="k">{data.tag}</div>
-          <h2 className="disp">{data.title}</h2>
+        <div aria-hidden="true" className="absolute inset-0 z-1 pointer-events-none bg-primary" style={{ opacity: data.slideTint }} />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-1 pointer-events-none"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(51,51,51,.5) 0%, rgba(51,51,51,0) 18%, rgba(51,51,51,0) 30%, rgba(51,51,51,.4) 48%, rgba(51,51,51,0) 62%)",
+          }}
+        />
+
+        {/* top bar */}
+        <div className="absolute left-page right-page top-[41px] z-3 flex items-center justify-between gap-6 text-white transition-opacity duration-450 ease-design delay-50 group-data-[hidden=true]/gallery:opacity-0 group-data-[hidden=true]/gallery:transition-none max-sm:top-[104px]">
+          <h2 id="portfolio-title" className="tag-pill m-0 font-normal">
+            <BlurRevealText text={data.tag} words={blurSplit(data.tag, mode)} mode={mode} />
+          </h2>
+          <a href={data.allProjects.link} className="group link-underline inline-flex items-center gap-2.5 text-label uppercase">
+            <span>
+              <BlurRevealText text={data.allProjects.text} words={blurSplit(data.allProjects.text, mode)} mode={mode} />
+            </span>
+            <ArrowIcon className="group-hover:translate-x-1 group-hover:text-accent" />
+          </a>
         </div>
-        <a className="lnk" href={data.allProjects.href}>
-          {data.allProjects.text}
-        </a>
-      </div>
-      <div className="pcap">
-        <div>
-          <h3 ref={nameRef}>
-            <span />
-          </h3>
-          <div className="meta" ref={metaRef} />
+
+        {/* caption */}
+        <div className="absolute left-page right-page top-1/2 z-3 -translate-y-full transition-opacity duration-450 ease-design delay-450 group-data-[hidden=true]/gallery:opacity-0 group-data-[hidden=true]/gallery:transition-none">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-end gap-x-6 pb-3.5 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-3">
+            <p aria-live="polite" className="m-0 flex items-baseline gap-1.5 text-label max-sm:row-start-2">
+              <span className="relative pb-1.5">
+                {String(title + 1).padStart(2, "0")}
+                <span aria-hidden="true" className="absolute left-0 bottom-0 w-full h-0.5 bg-accent" />
+              </span>
+              <span>/ {String(count).padStart(2, "0")}</span>
+            </p>
+            <div className="relative h-[clamp(26px,2.9vw,42px)] overflow-visible max-sm:col-span-full max-sm:row-start-1">
+              {projects.map((project, i) => {
+                const nm = nameFor(i);
+                return (
+                  <h3
+                    key={project.name}
+                    aria-hidden={i !== title}
+                    className="project-title absolute inset-x-0 bottom-0 m-0 whitespace-normal text-balance text-center max-sm:text-left"
+                  >
+                    <BlurRevealText text={project.name} words={nm.words} mode={nm.mode} />
+                  </h3>
+                );
+              })}
+            </div>
+            <RollButton
+              text="Open Project"
+              link={projects[title].link}
+              variant="light"
+              ariaLabel={`Open project: ${projects[title].name}`}
+              btnClass="justify-self-end max-sm:row-start-2"
+            />
+          </div>
+          <div className="relative h-0.5">
+            <div className="absolute inset-x-0 top-0 h-px bg-white/64" />
+            <div ref={fillRef} className="absolute left-0 top-0 h-0.5 w-1/4 bg-accent" />
+            <div className="absolute right-0 top-[18px] flex gap-3">
+              <SliderArrowButton
+                direction="left"
+                label="Previous project"
+                disabled={title === 0}
+                onClick={() => goTo(anim.current.to - 1)}
+              />
+              <SliderArrowButton
+                direction="right"
+                label="Next project"
+                disabled={title === count - 1}
+                onClick={() => goTo(anim.current.to + 1)}
+              />
+            </div>
+          </div>
         </div>
-        <a className="popen" href={data.openProject.href}>
-          {data.openProject.text}
-        </a>
-      </div>
-      <div className="ptabs">
-        {data.projects.map((p, i) => (
-          <button
-            key={p.name}
-            type="button"
-            className="ptab"
-            ref={(el) => {
-              if (el) tabRefs.current[i] = el;
-            }}
-            onMouseEnter={() => {
-              api.current?.hover(true);
-              api.current?.show(i);
-            }}
-            onMouseLeave={() => api.current?.hover(false)}
-            onClick={() => api.current?.show(i)}
-          >
-            <span className="n">{String(i + 1).padStart(2, "0")}</span>
-            <span className="t">{p.name}</span>
-          </button>
-        ))}
       </div>
     </section>
   );

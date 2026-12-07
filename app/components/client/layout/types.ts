@@ -1,9 +1,16 @@
-export type Link = {
+export type NavLink = {
   label: string;
   href: string;
 };
 
-export type FooterCell =
-  | { title: string; kind: "text"; lines: string[] }
-  | { title: string; kind: "links"; links: Link[] }
-  | { title: string; kind: "social"; links: (Link & { ariaLabel: string })[] };
+export type ContactLink = {
+  label: string;
+  href: string;
+};
+
+export type FooterGroup = {
+  title: string;
+  ariaLabel?: string;
+  links?: NavLink[];
+  address?: string[];
+};

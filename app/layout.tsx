@@ -2,25 +2,19 @@ import type { Metadata, Viewport } from "next";
 import { Architects_Daughter, Krona_One, Montserrat } from "next/font/google";
 import "@/app/globals.css";
 
-const krona = Krona_One({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-display",
-  display: "swap",
-});
-
+/* Fonts for the /v2 concept (the original homepage uses Geist from globals.css). */
+const krona = Krona_One({ subsets: ["latin"], weight: "400", variable: "--font-krona", display: "swap" });
 const montserrat = Montserrat({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600"],
-  variable: "--font-body",
+  variable: "--font-montserrat",
   display: "swap",
 });
-
-// Used only to letter the hand-drawn floor plan in the hero canvas.
+// Letters the hand-drawn floor plan in the v2 hero canvas.
 const architects = Architects_Daughter({
   subsets: ["latin"],
   weight: "400",
-  variable: "--font-sketch",
+  variable: "--font-architects",
   display: "swap",
   preload: false,
 });
@@ -42,8 +36,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${krona.variable} ${montserrat.variable} ${architects.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`h-full antialiased ${krona.variable} ${montserrat.variable} ${architects.variable}`}>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }
