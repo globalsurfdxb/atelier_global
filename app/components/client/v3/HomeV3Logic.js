@@ -1093,6 +1093,13 @@ export default class HomeV3Logic extends Component {
         if (li._lt !== lt) { li._lt = lt; li.style.transform = lt; }
         if (li._lf !== lf) { li._lf = lf; li.style.filter = lf; }
       }
+      // The zoom layer and the portfolio below it shade the same photo differently. Cross-fade the zoom's
+      // shading into the portfolio's while the mark opens, so it is identical by the time the portfolio
+      // takes over (zl reaches 1 at u = 3.2; the portfolio appears at u = 3.35) and the hand-off does not jump.
+      var gb = lc((zl - 0.55) / 0.45); gb = gb * gb * (3 - 2 * gb);
+      var gbs = gb.toFixed(3);
+      if (this._lensGrad && this._lensGrad._o !== gbs) { this._lensGrad._o = gbs; this._lensGrad.style.opacity = (1 - gb).toFixed(3); }
+      if (this._lensPgGrad && this._lensPgGrad._o !== gbs) { this._lensPgGrad._o = gbs; this._lensPgGrad.style.opacity = gbs; }
       var mk = this._lensMk;
       if (mk) {
         var lo = mIn * (1 - lc((zl - 0.1) / 0.3));
@@ -1461,6 +1468,8 @@ export default class HomeV3Logic extends Component {
       tunPromptRef: function (el) { self._tunPrompt = el; },
       lensRef: function (el) { self._lens = el; },
       lensPicRef: function (el) { self._lensPic = el; },
+      lensGradRef: function (el) { self._lensGrad = el; },
+      lensPgGradRef: function (el) { self._lensPgGrad = el; },
       lensMkRef: function (el) { self._lensMk = el; },
       ovParaRef: function (el) { self._ovPara = el; },
       sktRef0: function (el) { self._skt = self._skt || []; self._skt[0] = el; },

@@ -569,7 +569,9 @@ export default class HomeV3 extends HomeV3Logic {
                   {" "}
                   <div style={{ "position": "absolute", "inset": "0", "background": "#333333", "opacity": v.slideTint }} />
                   {" "}
-                  <div style={{ "position": "absolute", "inset": "0", "background": "linear-gradient(180deg, rgba(51,51,51,.5) 0%, rgba(51,51,51,0) 18%, rgba(51,51,51,0) 30%, rgba(51,51,51,.4) 48%, rgba(51,51,51,0) 62%)" }} />
+                  <div ref={v.lensGradRef} style={{ "position": "absolute", "inset": "0", "background": "linear-gradient(180deg, rgba(51,51,51,.5) 0%, rgba(51,51,51,0) 18%, rgba(51,51,51,0) 30%, rgba(51,51,51,.4) 48%, rgba(51,51,51,0) 62%)" }} />
+                  {/* The portfolio's own shading, faded in as the zoom completes so the hand-off to the portfolio is seamless. */}
+                  <div ref={v.lensPgGradRef} className="pg-grad" style={{ "position": "absolute", "inset": "0", "opacity": 0 }} />
                   {" "}
                 </div>
                 {" "}
