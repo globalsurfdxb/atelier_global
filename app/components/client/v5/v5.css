@@ -117,7 +117,10 @@ body:has(.v5-root){margin:0;background:#333333}
 @media (max-width:480px){.v5-root .f8-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.v5-root .f8{padding:52px var(--m) 24px}.v5-root .f8-top{margin-bottom:28px}}
 .v5-root .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media (max-height:1600px) and (prefers-reduced-motion:no-preference){.v5-root .tun{height:375vh}.v5-root .tun-pin{position:sticky!important;top:0;height:100vh!important}.v5-root .pg{margin-top:-100vh;z-index:1}}
+/* The overview stays pinned 50vh past the point where the portfolio takes over (tun +50vh, portfolio pulled up 50vh more,
+   page length unchanged). The hand-off then happens while both layers are pinned in the same place, so a compositor
+   frame that scrolls ahead of the script cannot slide the overview away and flash its background. */
+@media (max-height:1600px) and (prefers-reduced-motion:no-preference){.v5-root .tun{height:425vh}.v5-root .tun-pin{position:sticky!important;top:0;height:100vh!important}.v5-root .pg{margin-top:-150vh;z-index:1}}
 .v5-root .pg{will-change:opacity}
 .v5-root .intro{position:fixed;inset:0;z-index:100;display:block;pointer-events:none;background:#FFFFFF;animation:introSafe .3s linear 6s forwards}
 @keyframes introSafe{to{opacity:0;visibility:hidden}}
