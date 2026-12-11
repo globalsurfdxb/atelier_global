@@ -1113,6 +1113,8 @@ export default class HomeV3Logic extends Component {
       }
       this._lensGeo = { on: on && fIn > 0, full: zr >= 1, r: MK.r * k, cx: ox + MK.pole[0] * k, cy: oy + MK.pole[1] * k };
       this.navTheme();
+      // the portfolio was held back while the zoom finished: hand over now
+      if (this._pgWait && zr >= 0.999) { this._pgWait = false; this.pgTarget(false); }
     }
   }
   componentDidUpdate(prevProps, prevState) {
@@ -1133,7 +1135,16 @@ export default class HomeV3Logic extends Component {
     var rect = el.getBoundingClientRect();
     var overlap = !!(this._tun && this._tun.offsetHeight > window.innerHeight * 1.5);
     var hidden = false;
-    if (overlap) { hidden = this._pgHidden ? rect.top > 0.5 : rect.top > 4; }
+    if (overlap) {
+      // Shown only once the portfolio has reached the top, so its image lands exactly where the overview's left off,
+      // and only once the overview's zoom has visually finished (it eases behind fast scrolling): the overview stays
+      // pinned underneath for a further 50vh, so the portfolio can wait for it without anything moving on screen.
+      var lensDone = (this._tp - 1.8) / 1.4 >= 0.999;
+      var tr = this._tun.getBoundingClientRect();
+      var held = tr.bottom > window.innerHeight + 0.5;
+      hidden = rect.top > 0.5 || (!lensDone && held);
+      this._pgWait = hidden && rect.top <= 0.5;
+    }
     var wasHidden = this._pgHidden;
     this._pgHidden = hidden;
     if (el.classList) { el.classList.toggle('pg-hide', !!hidden); }
