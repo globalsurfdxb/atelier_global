@@ -272,7 +272,7 @@ body:has(.v4-root){margin:0;background:#333333}
 #top.v4-root.t-dark .abm-t:hover{background:#FFFFFF;border-color:#FFFFFF;color:#333333}
 #top.v4-root.t-dark .abm:has(.abm-t0:hover) .abm-e0,#top.v4-root.t-dark .abm:has(.abm-t1:hover) .abm-e1,#top.v4-root.t-dark .abm:has(.abm-t2:hover) .abm-e2,#top.v4-root.t-dark .abm:has(.abm-t3:hover) .abm-e3,#top.v4-root.t-dark .abm:has(.abm-t4:hover) .abm-e4,#top.v4-root.t-dark .abm:has(.abm-t5:hover) .abm-e5,#top.v4-root.t-dark .abm:has(.abm-t6:hover) .abm-e6{fill:#C4554B;fill-opacity:.55}
 #top.v4-root.t-swap .skt-cv{opacity:0}
-.v4-root .hs{position:relative;height:clamp(640px,66.7vw,960px);background:#EEF1F4;color:#333333}
+.v4-root .hs{position:relative;height:clamp(640px,66.7vw,960px);background:#F6EFE5;color:#333333}
 .v4-root .hs-pin{position:relative;height:100%;overflow:clip;perspective:1400px;perspective-origin:50% 50%}.v4-root .hs-ov,.v4-root .hs-grad,.v4-root .hs-copy{transition:opacity .9s cubic-bezier(.22,1,.36,1),transform .9s cubic-bezier(.22,1,.36,1)}
 .v4-root .hs.hn-on .hs-ov{opacity:.4!important}
 .v4-root .hs.hn-on .hs-grad{opacity:0}
